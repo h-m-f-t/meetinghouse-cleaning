@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Cleaning checklist</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1 id="siteTitle">Cleaning checklist</h1>
+    <p class="sub" id="dayLabel"></p>
+  </header>
+
+  <div class="banner" id="banner" role="status" hidden></div>
+  <p class="empty" id="loading">Loading…</p>
+
+  <!-- The shared code, once per phone -->
+  <form id="gate" class="stage" hidden>
+    <div class="who">
+      <label for="codeInput">Volunteer code</label>
+      <input id="codeInput" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100" aria-describedby="codeHint">
+      <p class="hint" id="codeHint"></p>
+      <p class="error" id="gateError" role="alert" hidden></p>
+    </div>
+    <button class="btn big" id="gateGo" type="submit">Continue</button>
+  </form>
+
+  <!-- 1. Say who you are and choose something to clean -->
+  <form id="pick" class="stage" novalidate hidden>
+    <details class="howto">
+      <summary>How this works</summary>
+      <ol id="startTips"></ol>
+      <p id="startSupplies"></p>
+    </details>
+    <div class="who" id="nameStep">
+      <label for="nameInput">What's your name?</label>
+      <input id="nameInput" autocomplete="given-name" placeholder="First name is fine" maxlength="40" aria-describedby="nameHint">
+      <p class="hint" id="nameHint">Others will see it, so they know who's cleaning what. It's cleared before the next cleaning day.</p>
+    </div>
+    <h2 class="ask" id="pickTitle" tabindex="-1">What will you clean?</h2>
+    <p class="sub">Pick one or two to start. Areas with <span class="star" role="img" aria-label="a star">★</span> are most important.</p>
+    <label class="kids" for="kidsOnly"><input type="checkbox" id="kidsOnly"> I'm cleaning with young kids</label>
+    <div class="list" id="choices"></div>
+    <div class="confirm">
+      <p class="error" id="pickError" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn big" id="pickGo" type="submit">Start cleaning</button>
+        <button class="btn ghost" id="pickBack" type="button" hidden>Back</button>
+      </div>
+    </div>
+    <button class="linkbtn" id="justLooking" type="button">Just looking? See the whole list</button>
+    <button class="linkbtn quiet" id="organizerOpenToo" type="button">Organizer tools</button>
+  </form>
+
+  <!-- 2. Do your part, then 3. help with what's left -->
+  <div id="work" class="stage" hidden>
+    <section class="progress" aria-label="Everyone's progress">
+      <div class="bar" role="progressbar" aria-label="Weekly cleaning done" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><i></i></div>
+      <div class="stats" id="stats"></div>
+      <p class="reached" id="reached" role="status" hidden></p>
+    </section>
+
+    <p class="you" id="you"><span id="youName"></span> <button class="linkbtn" id="renameOpen" type="button">Change</button></p>
+    <form class="me" id="renameForm" hidden>
+      <label for="renameInput">Your name</label>
+      <input id="renameInput" autocomplete="given-name" placeholder="First name is fine" maxlength="40">
+      <button class="btn" type="submit">Save</button>
+    </form>
+
+    <div class="modes" role="group" aria-label="View" id="modes">
+      <button type="button" id="m-area" data-mode="area" aria-pressed="true">By area</button>
+      <button type="button" id="m-job" data-mode="job" aria-pressed="false">By job</button>
+    </div>
+    <div class="chips" role="group" aria-label="Filter areas" id="chips"></div>
+
+    <div class="list" id="list"></div>
+
+    <details class="howto">
+      <summary>How this works</summary>
+      <ul id="tips"></ul>
+    </details>
+
+    <footer class="reset"><button class="linkbtn" id="organizerOpen" type="button">Organizer tools</button></footer>
+  </div>
+
+  <!-- For whoever has the organizer password -->
+  <div id="organizer" class="stage" hidden>
+    <h2 class="ask">Organizer tools</h2>
+    <p class="error" id="organizerError" role="alert" hidden></p>
+    <form id="organizerForm" class="who">
+      <label for="organizerPassword">Organizer password</label>
+      <input id="organizerPassword" type="password" autocomplete="current-password" required maxlength="200">
+      <button class="btn" id="organizerGo" type="submit">Continue</button>
+    </form>
+    <div id="organizerTools" class="stage" hidden>
+      <section class="panel">
+        <h3>Cleaning day</h3>
+        <p><span id="organizerDay"></span> Starting a new one clears names and checkmarks for everyone.</p>
+        <button class="btn" id="resetOpen" type="button">Start a new cleaning day</button>
+      </section>
+      <section class="panel">
+        <h3>People today</h3>
+        <p>Removing someone takes them off the list and undoes what they checked off.</p>
+        <div class="list" id="people"></div>
+        <button class="btn ghost" id="peopleRemove" type="button">Remove</button>
+      </section>
+      <section class="panel">
+        <h3>When things were last done</h3>
+        <p>Longest ago first. Only organizers see this. An area's date is the last time everything in it was done on one cleaning day.</p>
+        <div class="list" id="dates"></div>
+      </section>
+      <button class="linkbtn" id="organizerOut" type="button">Sign out of organizer tools</button>
+    </div>
+    <button class="btn ghost" id="organizerBack" type="button">Back to the list</button>
+  </div>
+</main>
+
+<dialog id="resetDialog" aria-labelledby="resetTitle">
+  <form id="resetForm">
+    <h2 id="resetTitle">Start a new cleaning day?</h2>
+    <p id="resetSummary"></p>
+    <label class="kids" for="keepDates"><input type="checkbox" id="keepDates" checked> Save today's dates</label>
+    <p class="hint">Untick this if someone checked things off that weren't really done.</p>
+    <div class="row">
+      <button class="btn" id="resetGo" type="submit">Clear and start fresh</button>
+      <button class="btn ghost" id="resetCancel" type="button">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<noscript>This checklist needs JavaScript turned on.</noscript>
+</body>
+</html>

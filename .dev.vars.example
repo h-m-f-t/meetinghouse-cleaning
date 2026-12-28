@@ -1,0 +1,4 @@
+# For running the site on your own computer only.
+# Copy this file to .dev.vars, which git ignores. Never commit real values.
+VOLUNTEER_CODE="bread and salt"
+ADMIN_PASSWORD="local-only"

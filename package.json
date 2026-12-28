@@ -1,0 +1,19 @@
+{
+  "name": "meetinghouse-cleaning",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A shared, phone-friendly cleaning checklist for a church meetinghouse.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}
