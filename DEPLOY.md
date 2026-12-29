@@ -139,7 +139,4 @@ Browsers never send the part after `#` to a server, so it stays out of logs.
   ```
 
   This rolls back the whole database, including anything done since.
-- **Security reports:** in the repository's **Settings** > **Security**, turn on
-  **Private vulnerability reporting** so people can tell you about problems privately.
-- **Pull requests from strangers:** merging is what makes code live, so review before
-  merging, and consider requiring a review and passing tests on `main`.
+  
