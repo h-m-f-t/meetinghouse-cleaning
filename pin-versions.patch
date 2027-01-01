@@ -1,0 +1,75 @@
+diff --git a/.github/dependabot.yml b/.github/dependabot.yml
+new file mode 100644
+index 0000000..d9ca442
+--- /dev/null
++++ b/.github/dependabot.yml
+@@ -0,0 +1,17 @@
++version: 2
++updates:
++  - package-ecosystem: github-actions
++    directory: /
++    schedule:
++      interval: monthly
++    cooldown:
++      default-days: 7
++    groups:
++      actions:
++        patterns: ["*"]
++  - package-ecosystem: npm
++    directory: /
++    schedule:
++      interval: monthly
++    cooldown:
++      default-days: 7
+diff --git a/.github/workflows/test.yml b/.github/workflows/test.yml
+index b4048af..f3a55be 100644
+--- a/.github/workflows/test.yml
++++ b/.github/workflows/test.yml
+@@ -15,6 +15,6 @@ jobs:
+           persist-credentials: false
+       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+         with:
+-          node-version: 22
++          node-version-file: .nvmrc
+       - run: npm ci
+       - run: npm test
+diff --git a/.npmrc b/.npmrc
+new file mode 100644
+index 0000000..7c6e338
+--- /dev/null
++++ b/.npmrc
+@@ -0,0 +1,2 @@
++ignore-scripts=true
++save-exact=true
+diff --git a/.nvmrc b/.nvmrc
+new file mode 100644
+index 0000000..a45fd52
+--- /dev/null
++++ b/.nvmrc
+@@ -0,0 +1 @@
++24
+diff --git a/package-lock.json b/package-lock.json
+index 127549e..163d906 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -9,7 +9,7 @@
+       "version": "1.0.0",
+       "license": "MIT",
+       "devDependencies": {
+-        "wrangler": "^4.173.1"
++        "wrangler": "4.173.1"
+       },
+       "engines": {
+         "node": ">=22"
+diff --git a/package.json b/package.json
+index deb5f29..482c2e4 100644
+--- a/package.json
++++ b/package.json
+@@ -14,6 +14,6 @@
+     "test": "node --test"
+   },
+   "devDependencies": {
+-    "wrangler": "^4.173.1"
++    "wrangler": "4.173.1"
+   }
+ }
