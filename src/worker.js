@@ -4,7 +4,7 @@ import {
   signOutCookie, volunteerCookie,
 } from "./access.js";
 import { BadRequest, checkRound, cleanName, json, readBody } from "./http.js";
-import { currentVersion, readOrganizer, readState, removePeople, setCheck, setCrew, signingKey, startNewDay } from "./store.js";
+import { currentVersion, keepToThisWeek, readOrganizer, readState, removePeople, setCheck, setCrew, signingKey, startOver } from "./store.js";
 
 const ITEMS = new Set(AREAS.flatMap(allItems).map(([id]) => id));
 const PLACES = new Set([
@@ -14,7 +14,7 @@ const PLACES = new Set([
 
 // A phone that was looking at last week's list gets this week's back instead.
 const answer = ({ ok, state, full }) =>
-  full ? json({ error: "place_full", state }, 409) : json(ok ? state : { error: "new_day", state }, ok ? 200 : 409);
+  full ? json({ error: "place_full", state }, 409) : json(ok ? state : { error: "new_list", state }, ok ? 200 : 409);
 const refuse = (result, wrong) =>
   result === "locked" ? json({ error: "locked" }, 429, { "Retry-After": "900" }) : json({ error: wrong }, 401);
 
@@ -78,10 +78,10 @@ const ROUTES = {
   } },
 
   // {round, keepDates}
-  "POST /api/new-day": { for: "organizer", run: async ({ request, env, device, now }) => {
+  "POST /api/start-over": { for: "organizer", run: async ({ request, env, device, now }) => {
     const body = checkRound(await readBody(request));
     if (typeof body.keepDates !== "boolean") throw new BadRequest("bad_keep_dates");
-    return answer(await startNewDay(env.DB, { round: body.round, device, keepDates: body.keepDates, now }));
+    return answer(await startOver(env.DB, { round: body.round, device, keepDates: body.keepDates, now }));
   } },
 };
 
@@ -122,6 +122,7 @@ async function handle(request, env) {
   if (route.for === "organizer" && (passwordProblem(env.ADMIN_PASSWORD, env.VOLUNTEER_CODE)
     || !(await isOrganizer(request, key, env.ADMIN_PASSWORD, device, now)))) return json({ error: "need_password" }, 401);
   if (await tooFast(request, env, name, device)) return json({ error: "slow_down" }, 429, { "Retry-After": "10" });
+  if (device) await keepToThisWeek(env.DB, now);
   return route.run({ request, env, url, key, device, now });
 }
 

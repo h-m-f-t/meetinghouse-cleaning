@@ -1,12 +1,13 @@
 // Runs the real site locally (wrangler + a throwaway D1 database) and talks to it over HTTP.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { AREAS, JOBS, SECTIONS, allItems, jobTasks } from "../public/checklist.js";
+import { AREAS, JOBS, SECTIONS, SITE, allItems, jobTasks } from "../public/checklist.js";
+import { cleaningDate } from "../src/week.js";
 import { codeProblem, isPlainHttp, networkOf, passwordProblem, plainCode, volunteerCookie } from "../src/access.js";
 
 const PORT = 8799, ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -18,9 +19,8 @@ let ORGANIZER; // phone A, with the organizer cookie too
 const sites = [];
 
 // Starts the site from the real wrangler.jsonc. `limit` raises the speed limits, so
-// that tests can go faster than any person would.
-async function start(port, { code = CODE, password = PASSWORD, limit } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "cleaning-"));
+// that tests can go faster than any person would. `dir` starts one again with the same data.
+async function start(port, { code = CODE, password = PASSWORD, limit, dir = mkdtempSync(join(tmpdir(), "cleaning-")) } = {}) {
   const config = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, ""));
   config.main = join(root, config.main);
   config.assets.directory = join(root, config.assets.directory);
@@ -75,7 +75,7 @@ async function call(path, body, { device = A, headers = {}, origin = ORIGIN } = 
   return { status: res.status, data: await res.json() };
 }
 const state = async (device) => (await call("state", null, { device })).data;
-const reset = async (keepDates = true) => call("new-day", { round: (await state()).round, keepDates }, { device: ORGANIZER });
+const reset = async (keepDates = true) => call("start-over", { round: (await state()).round, keepDates }, { device: ORGANIZER });
 const tools = async () => (await call("organizer", null, { device: ORGANIZER })).data;
 
 test("checklist ids are unique and well formed", () => {
@@ -113,7 +113,7 @@ test("nothing works without the volunteer code, not even reading names", async (
   const swapped = A.split(".")[0] + "." + B.split(".")[1];
   for (const device of ["", "volunteer=", "volunteer=x.y", forged, swapped]) {
     assert.deepEqual(await call("state", null, { device }), { status: 401, data: { error: "need_code" } });
-    for (const path of ["check", "crew", "new-day", "remove", "organizer", "organizer-out"]) {
+    for (const path of ["check", "crew", "start-over", "remove", "organizer", "organizer-out"]) {
       assert.equal((await call(path, { round: 1, password: PASSWORD, keepDates: true, people: [], item: "gym-sweep", place: "gym", done: true, on: true, name: "X" }, { device })).status, 401);
     }
   }
@@ -182,7 +182,7 @@ test("organizer tools need the password, on that phone, within the hour", async 
   const until = Date.now() + 9e6;
   for (const device of [A, `${B}; ${ORGANIZER.split("; ")[1]}`, `${A}; organizer=${until}.${mac}`, `${A}; organizer=`]) {
     assert.deepEqual(await call("organizer", null, { device }), { status: 401, data: { error: "need_password" } });
-    assert.equal((await call("new-day", { round, keepDates: true }, { device })).status, 401);
+    assert.equal((await call("start-over", { round, keepDates: true }, { device })).status, 401);
     assert.equal((await call("remove", { round, people: [] }, { device })).status, 401);
   }
   for (const password of ["", "wrong", null, 5, { a: 1 }, PASSWORD + " "]) assert.equal(await organize(B, password), 401);
@@ -203,11 +203,11 @@ test("volunteers are told an order, never a date; organizers see the dates", asy
   await reset();
 
   const s = await state();
-  assert.deepEqual(Object.keys(s).sort(), ["checks", "crew", "round", "startedAt", "turns", "version"]);
+  assert.deepEqual(Object.keys(s).sort(), ["checks", "crew", "date", "round", "turns", "version"]);
   assert.ok(Object.values(s.turns).every((n) => n < 1000));
   assert.ok("kitchen" in s.turns);
   let o = await tools();
-  assert.ok(!JSON.stringify([s, o]).includes("Priscilla"), "names go when the day ends");
+  assert.ok(!JSON.stringify([s, o]).includes("Priscilla"), "names go with the list");
   assert.equal(o.lastDone["item:gym-sweep"], first);
   assert.ok(o.lastDone["area:kitchen"] >= started);
 
@@ -219,7 +219,7 @@ test("volunteers are told an order, never a date; organizers see the dates", asy
   assert.equal((await tools()).lastDone["item:gym-sweep"], first);
 });
 
-test("a new day can throw away the day's dates", async () => {
+test("starting over can throw away the dates", async () => {
   const before = (await tools()).lastDone;
   const { round } = await state();
   for (const [item] of AREAS.flatMap(allItems)) await call("check", { round, item, done: true, name: "Troll" }, { device: B });
@@ -287,7 +287,7 @@ test("a phone still showing last week cannot change this week", async () => {
   assert.equal(late.status, 409);
   assert.equal(late.data.state.round, round + 1);
   assert.equal((await call("crew", { round, place: "gym", on: true, name: "Jo" })).status, 409);
-  assert.equal((await call("new-day", { round, keepDates: true }, { device: ORGANIZER })).status, 409, "a double tap resets once");
+  assert.equal((await call("start-over", { round, keepDates: true }, { device: ORGANIZER })).status, 409, "a double tap resets once");
   const s = await state();
   assert.deepEqual([s.round, s.checks, s.crew], [round + 1, {}, {}]);
 });
@@ -372,4 +372,69 @@ test("one phone can't flood the site with changes", async () => {
   assert.ok(slowed.length >= 80, `only ${slowed.length} of 150 were slowed`);
   assert.equal(slowed[0].data.error, "slow_down");
   assert.equal((await call("crew", { round: 1, place: "gym", on: true, name: "Jo" }, { device: other, origin })).status, 200);
+});
+
+test("a week runs through Saturday, in the building's own time", () => {
+  const site = { cleaningDay: "Saturday", timeZone: "America/New_York" };
+  for (const [at, date] of [
+    ["2027-01-01T23:00:00Z", "2027-01-02"], // Friday evening
+    ["2027-01-03T04:59:59Z", "2027-01-02"], // the last second of Saturday
+    ["2027-01-03T05:00:00Z", "2027-01-09"], // midnight
+    ["2027-03-14T04:59:59Z", "2027-03-13"], // the night the clocks go forward
+    ["2027-03-14T05:00:00Z", "2027-03-20"],
+    ["2027-03-21T03:59:59Z", "2027-03-20"], // summer time, so midnight is 04:00Z
+    ["2027-03-21T04:00:00Z", "2027-03-27"],
+    ["2026-12-31T12:00:00Z", "2027-01-02"], // across a new year
+  ]) assert.equal(cleaningDate(Date.parse(at), site), date, at);
+  assert.equal(cleaningDate(Date.parse("2027-01-01T23:00:00Z"), { ...site, cleaningDay: "Friday" }), "2027-01-01");
+  assert.ok(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].includes(SITE.cleaningDay));
+  assert.match(cleaningDate(Date.now()), /^\d{4}-\d\d-\d\d$/, "SITE.timeZone is spelled right");
+});
+
+// Stops the newest site, changes its database, and starts it again, as a deploy would.
+async function restart(origin, sql) {
+  const { proc, dir } = sites.at(-1);
+  process.kill(-proc.pid);
+  await new Promise((done) => proc.once("exit", done));
+  execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--config", join(dir, "wrangler.json"),
+    "--persist-to", join(dir, "data"), "--command", sql],
+  { cwd: root, stdio: "ignore", env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" } });
+  return start(Number(new URL(origin).port), { limit: 100000, dir });
+}
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const AGE_A_WEEK = `UPDATE signups SET joined_at = joined_at - ${WEEK}; UPDATE ticks SET done_at = done_at - ${WEEK};`;
+const NO_START = "UPDATE state SET started_at = NULL;"; // how a list from before this feature looks
+
+test("a new week starts a fresh list by itself, once, and keeps the dates", async () => {
+  let origin = await start(PORT + 3, { limit: 100000 });
+  const device = await joinAs(CODE, origin);
+  const look = async () => (await call("state", null, { device, origin })).data;
+  const first = await look();
+  assert.equal(first.date, cleaningDate(Date.now()));
+  await call("crew", { round: first.round, place: "gym", on: true, name: "Jo" }, { device, origin });
+  for (const [item] of AREAS.find((a) => a.id === "kitchen").items) await call("check", { round: first.round, item, done: true, name: "Jo" }, { device, origin });
+
+  origin = await restart(origin, AGE_A_WEEK + `UPDATE state SET started_at = started_at - ${WEEK};`);
+  // Everyone opens the page at once, and one phone still shows last week.
+  const late = call("check", { round: first.round, item: "gym-sweep", done: true, name: "Late" }, { device, origin });
+  const seen = await Promise.all(Array.from({ length: 20 }, look));
+  assert.deepEqual([(await late).status, (await late).data.error], [409, "new_list"]);
+  for (const s of seen) assert.deepEqual([s.round, s.date, s.crew, s.checks], [first.round + 1, first.date, {}, {}]);
+  assert.ok("kitchen" in seen[0].turns);
+  const { lastDone } = (await call("organizer", null, { device: await organize(device, PASSWORD, origin), origin })).data;
+  assert.equal(cleaningDate(lastDone["area:kitchen"] + WEEK), first.date, "dated when it was done, not when the list cleared");
+
+  await call("crew", { round: first.round + 1, place: "gym", on: true, name: "Jo" }, { device, origin });
+  origin = await restart(origin, AGE_A_WEEK + NO_START);
+  assert.deepEqual([(await look()).round, (await look()).crew], [first.round + 2, {}]);
+});
+
+test("updating a site mid-week leaves the list alone", async () => {
+  let origin = await start(PORT + 4, { limit: 100000 });
+  const device = await joinAs(CODE, origin);
+  const { round } = (await call("state", null, { device, origin })).data;
+  await call("crew", { round, place: "gym", on: true, name: "Jo" }, { device, origin });
+  origin = await restart(origin, NO_START);
+  const s = (await call("state", null, { device, origin })).data;
+  assert.deepEqual([s.round, s.crew.gym], [round, [{ name: "Jo", mine: true }]]);
 });

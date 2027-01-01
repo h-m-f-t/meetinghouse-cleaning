@@ -27,15 +27,17 @@ dependencies.
 - **Volunteer code.** One shared code lets people in, and a phone only needs it
   once. Without it, nobody can see names or change anything. The checklist itself
   isn't private: it's in this repository.
-- **Organizer tools.** A second password opens a page for starting a new cleaning
-  day, removing someone and undoing what they checked off, and seeing when each
-  task was last done. It stays open on that phone for an hour.
-- **New cleaning day.** Clears names and checkmarks for everyone. The dates are
-  saved unless the organizer says not to.
+- **Organizer tools.** A second password opens a page for removing someone and
+  undoing what they checked off, seeing when each task was last done, and starting
+  the list over partway through a week. It stays open on that phone for an hour.
+- **A new list every week.** At midnight after Saturday, names and checkmarks clear and
+  the dates are saved. Nobody has to do anything. People can sign on any time that
+  week, or clean on Friday evening, and it all counts toward Saturday. To change the
+  day or time zone, edit `cleaningDay` and `timeZone` in `public/checklist.js`.
 - **Last done.** Only organizers see dates. Volunteers' phones aren't sent them, just
   the order in which the "when we can" areas are due a turn.
-- **Names.** Visible to anyone with the code, and deleted at the next new day. Search
-  engines are asked not to list the site.
+- **Names.** Visible to anyone with the code, and deleted the first time anyone
+  opens the site in a new week. Search engines are asked not to list the site.
 - **Trust.** Anyone with the code can sign on to areas and check or uncheck tasks.
   That is deliberate, to keep it easy for volunteers.
 

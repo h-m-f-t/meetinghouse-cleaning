@@ -25,8 +25,8 @@ let jobId = saved.get("job");
 if (![...JOBS, ...JOB_AREAS].some((j) => j.id === jobId)) jobId = JOBS[0].id;
 const expanded = new Set();
 
-// Choosing what to clean. `begun` is the cleaning day this phone last got past
-// the start screen on, so each new day begins there again.
+// Choosing what to clean. `begun` is the list this phone last got past the
+// start screen on, so each new week begins there again.
 let begun = Number(saved.get("begun"));
 let picking = false; // back on the start screen to add more
 let kidsOnly = false;
@@ -61,7 +61,13 @@ function view() {
 
 function accept(state) {
   // Replies can arrive out of order; versions only go up.
-  if (!server || state.version >= server.version) server = state;
+  if (server && state.version < server.version) return;
+  if (server && state.round !== server.round) { // left open into a new week
+    suggested = null;
+    picked.clear();
+    picking = false;
+  }
+  server = state;
 }
 
 // --- Messages ---------------------------------------------------------------
@@ -69,7 +75,7 @@ const MESSAGES = {
   slow_down: "Saving is a little behind. Your taps are kept, so keep this page open.",
   place_full: "That one has as many people as it can take. Please pick another.",
   weak_code: "This site's volunteer code is too easy to guess, so it's switched off. It needs 8 or more letters, such as three short words. See the deployment guide.",
-  new_day: "A new cleaning day was started, so the list has been refreshed. Please try again.",
+  new_list: "A new list has started, so yours has been refreshed. Please try again.",
   no_code_set: "No volunteer code has been set up for this site yet. See the deployment guide.",
   no_database: "This site isn't connected to its database yet. See the deployment guide.",
   offline: "No connection. Your taps are kept and will save once you're back online. Keep this page open.",
@@ -172,7 +178,7 @@ async function flush() {
       if (bannerCode) banner(null);
     } else {
       if (reply.data.state) accept(reply.data.state);
-      if (reply.data.error === "new_day") pending = [];
+      if (reply.data.error === "new_list") pending = [];
       banner(reply.data.error);
     }
     render();
@@ -212,6 +218,10 @@ function day(ms) {
   const year = d.getFullYear() === now.getFullYear() ? undefined : "numeric";
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year });
 }
+
+// "Saturday, January 2", from the "2027-01-02" the server sends.
+const cleaningDay = ({ date }) =>
+  new Date(date + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
 function summarize(s, a) {
   const crew = s.crew[a.id] ?? [];
@@ -521,7 +531,7 @@ function render() {
 }
 
 function renderPick(s, rows) {
-  $("dayLabel").textContent = "Thanks for helping today.";
+  $("dayLabel").textContent = `For ${cleaningDay(s)}. Thanks for helping!`;
   $("nameStep").hidden = picking && !!myName;
   $("pickTitle").textContent = picking && isMine(s) ? "What else will you clean?" : "What will you clean?";
   $("pickBack").hidden = !picking;
@@ -544,7 +554,7 @@ function renderWork(s, rows) {
   draw($("stats"), `<span>★ Every week: <b>${finished} of ${weekly.length}</b> areas done</span>`
     + (open ? `<span><b>${open}</b> ${open === 1 ? "needs" : "need"} someone</span>` : "")
     + (extras ? `<span>When we can: <b>${extras}</b> done</span>` : ""));
-  $("dayLabel").textContent = s.startedAt ? `Cleaning day started ${day(s.startedAt)}.` : "";
+  $("dayLabel").textContent = `For ${cleaningDay(s)}.`;
   $("youName").textContent = myName ? `Cleaning as ${myName}.` : "";
   $("you").hidden = !myName || !$("renameForm").hidden;
 
@@ -731,7 +741,7 @@ $("list").addEventListener("change", (e) => {
 });
 
 // --- Organizer tools ----------------------------------------------------------
-// Who's on the list, starting a new cleaning day, and when things were last done.
+// Who's on the list, starting it over, and when things were last done.
 // Volunteers' phones are never sent any of the dates.
 let organizer = null; // what the server last told an organizer
 let organizing = false;
@@ -743,7 +753,7 @@ const ORGANIZER_ERRORS = {
   no_password_set: "No organizer password has been set up for this site yet. See the deployment guide.",
   weak_password: "This site's organizer password is too easy to guess, so it's switched off. It needs 12 or more characters, and can't contain the volunteer code.",
   need_password: "You've been signed out. Enter the password again.",
-  new_day: "Someone else just started a new cleaning day, so nothing was changed.",
+  new_list: "A new list just started, so nothing was changed.",
   slow_down: "That was a lot of changes at once. Wait a few seconds and try again.",
 };
 const organizerError = (code) => {
@@ -819,8 +829,8 @@ function renderOrganizer() {
   $("organizerForm").hidden = !!organizer;
   $("organizerTools").hidden = !organizer;
   if (!organizer) return;
-  const { people, lastDone, startedAt } = organizer;
-  $("organizerDay").textContent = startedAt ? `This one started ${day(startedAt)}.` : "None has been started yet.";
+  const { people, lastDone } = organizer;
+  $("organizerDay").textContent = `This is for ${cleaningDay(organizer)}.`;
   $("peopleRemove").hidden = !people.length;
   $("peopleRemove").disabled = !chosen.size;
   $("peopleRemove").textContent = chosen.size ? `Remove ${chosen.size === 1 ? "this person" : `these ${chosen.size} people`}` : "Remove";
@@ -832,8 +842,8 @@ function renderOrganizer() {
   // Longest ago first, since that's what needs attention. No record goes last.
   const when = (key) => (lastDone[key] ? day(lastDone[key]) : "No record");
   const areaAt = (a) => {
-    const today = a.items.map(([id]) => server?.checks[id] && lastDone["item:" + id]);
-    return today.every(Boolean) ? Math.max(...today) : lastDone["area:" + a.id];
+    const now = a.items.map(([id]) => server?.checks[id] && lastDone["item:" + id]);
+    return now.every(Boolean) ? Math.max(...now) : lastDone["area:" + a.id];
   };
   const rows = AREAS.map((a) => [a, areaAt(a)]).sort(([, p], [, q]) => (p ?? Infinity) - (q ?? Infinity) || 0);
   draw($("dates"), rows.map(([a, at]) => `<details class="fold" data-fold="dates-${a.id}"${unfolded.has("dates-" + a.id) ? " open" : ""}>
@@ -874,7 +884,7 @@ $("resetCancel").addEventListener("click", () => $("resetDialog").close());
 $("resetForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("resetGo").disabled = true;
-  const state = await ask("new-day", { round: organizer.round, keepDates: $("keepDates").checked });
+  const state = await ask("start-over", { round: organizer.round, keepDates: $("keepDates").checked });
   $("resetGo").disabled = false;
   $("resetDialog").close();
   if (!state) return;
