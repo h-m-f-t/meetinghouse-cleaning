@@ -1,11 +1,13 @@
 import { AREAS } from "../public/checklist.js";
 import { turnOrder } from "../public/suggest.js";
+import { cleaningDate } from "./week.js";
 
-// state      one row. `round` identifies the current cleaning day; `version`
+// state      one row. `round` identifies the current list; `version`
 //            goes up when something changes so phones can poll cheaply.
-// signups    who is on which area, or which job in a section. Emptied on every new cleaning day.
-// ticks      what is checked off now, and by whom. Emptied on every new cleaning day.
-// last_done  dates that survive a new cleaning day. Holds no names. Only organizers see them.
+//            `started_at` says which week the list belongs to.
+// signups    who is on which area, or which job in a section. Emptied every week.
+// ticks      what is checked off now, and by whom. Emptied every week.
+// last_done  dates that survive into the next week. Holds no names. Only organizers see them.
 // attempts   recent wrong codes and passwords, keyed by a hash of the phone or network.
 // settings   the random key that signs cookies.
 const SCHEMA = [
@@ -77,7 +79,7 @@ async function readAll(db) {
 // in place of any dates.
 export async function readState(db, device) {
   const { state, signups, ticks, turns } = await readAll(db);
-  const out = { round: state.round, startedAt: state.started_at, version: state.version, crew: {}, checks: {}, turns };
+  const out = { round: state.round, date: cleaningDate(state.started_at), version: state.version, crew: {}, checks: {}, turns };
   for (const r of signups) (out.crew[r.place] ??= []).push({ name: r.name, mine: r.device_id === device });
   for (const r of ticks) out.checks[r.item_id] = { by: r.done_by };
   return out;
@@ -125,7 +127,7 @@ export async function setCrew(db, { round, device, place, on, name, now }) {
 
 // --- For organizers ---------------------------------------------------------
 
-// Everyone who has signed on or checked something off today, and every date.
+// Everyone who has signed on or checked something off this week, and every date.
 export async function readOrganizer(db) {
   const [state, signups, ticks, dates] = await db.batch([
     "SELECT round, started_at FROM state WHERE id = 1",
@@ -142,7 +144,7 @@ export async function readOrganizer(db) {
   for (const r of ticks.results) person(r.device_id, r.done_by).checks++;
   return {
     round: state.results[0].round,
-    startedAt: state.results[0].started_at,
+    date: cleaningDate(state.results[0].started_at),
     people: [...people.values()],
     lastDone: Object.fromEntries([
       ...dates.results.map((r) => [r.key, r.done_at]),
@@ -165,8 +167,8 @@ const REQUIRED = JSON.stringify(
   AREAS.flatMap((a) => a.items.map(([item]) => ({ area: a.id, item, n: a.items.length }))),
 );
 
-// Clears names and checks, first copying the day's dates into last_done if asked to.
-export async function startNewDay(db, { round, device, keepDates, now }) {
+// Clears names and checks, first copying the dates into last_done if asked to.
+export async function startOver(db, { round, device, keepDates, now }) {
   const results = await db.batch([
     ...(keepDates ? [
       db.prepare(`INSERT INTO last_done (key, done_at) SELECT 'item:' || item_id, done_at FROM ticks WHERE ${IN_ROUND}
@@ -184,4 +186,25 @@ export async function startNewDay(db, { round, device, keepDates, now }) {
       .bind(now, round),
   ]);
   return { ok: results.at(-1).meta.changes === 1, state: await readState(db, device) };
+}
+
+// --- A new week -------------------------------------------------------------
+
+// Starts a fresh list if the one here belongs to an earlier week, keeping its dates.
+// It runs on the first request of the week, so nobody has to do anything and there's
+// no schedule to set up. Once this copy of the Worker has seen that the list is
+// current, it doesn't look again until the week changes.
+let current = null;
+export async function keepToThisWeek(db, now) {
+  const week = cleaningDate(now);
+  if (current === week) return;
+  const { round, started_at, earliest } = await db.prepare(`SELECT round, started_at, (SELECT MIN(at) FROM
+    (SELECT MIN(joined_at) AS at FROM signups UNION ALL SELECT MIN(done_at) FROM ticks)) AS earliest
+    FROM state WHERE id = 1`).first();
+  // A list that was never given a start belongs to the week it was first used in.
+  const began = started_at ?? earliest ?? now;
+  // If several phones get here at once, only the first still matches the round.
+  if (cleaningDate(began) < week) await startOver(db, { round, keepDates: true, now });
+  else if (!started_at) await db.prepare("UPDATE state SET started_at = ? WHERE id = 1 AND started_at IS NULL").bind(began).run();
+  current = week;
 }

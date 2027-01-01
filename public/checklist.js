@@ -23,6 +23,9 @@
 
 export const SITE = {
   title: "Meetinghouse Cleaning",
+  // The list starts fresh by itself at midnight after this day, where the building is.
+  cleaningDay: "Saturday",
+  timeZone: "America/New_York",
   codeHint: "Ask whoever organizes the cleaning. You'll only need it once on this phone.",
   // "How this works" on the start screen, then on the main one. Both end with supplies.
   start: [

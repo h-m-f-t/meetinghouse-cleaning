@@ -98,7 +98,8 @@ and each open phone checks for news every few seconds.
 - On a second phone, pick an area and see it appear on the first within a few
   seconds.
 - Open **Organizer tools** at the bottom of the page. Try a wrong password, which
-  should fail, and then the right one. Start a new cleaning day.
+  should fail, and then the right one. If you left test names or checkmarks, choose
+  **Start this list over** to clear them.
 - Type your address with `http://` in front. It should switch to `https://`.
 
 ## Sharing it with volunteers
@@ -122,14 +123,15 @@ Browsers never send the part after `#` to a server, so it stays out of logs.
 - **Updates:** push to `main` and Cloudflare redeploys. Names, checkmarks, dates and
   secrets are untouched.
 - **New volunteer code:** edit the `VOLUNTEER_CODE` secret. Every phone is signed out
-  and asked for the new one. Do this if the code gets around. Best between cleaning
-  days: people who re-enter are treated as new phones, so they'd have to pick their
+  and asked for the new one. Do this if the code gets around. Best early in the
+  week: people who re-enter are treated as new phones, so they'd have to pick their
   areas again.
 - **New organizer password:** edit the `ADMIN_PASSWORD` secret. Organizers are signed
   out straight away.
 - **Someone is messing about:** in **Organizer tools**, remove them, which also undoes
   what they checked off. If they come back, change the volunteer code. If the list is
-  beyond saving, start a new cleaning day with **Save today's dates** unticked.
+  beyond saving, choose **Start this list over** with
+  **Save the dates things were done** unticked.
 - **Reset by mistake?** D1 keeps 7 days of history on the free plan. Find your
   database's name under **D1** in the dashboard (it starts with
   `meetinghouse-cleaning`) and the time just before the reset, then run:

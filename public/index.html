@@ -42,7 +42,7 @@
     <div class="who" id="nameStep">
       <label for="nameInput">What's your name?</label>
       <input id="nameInput" autocomplete="given-name" placeholder="First name is fine" maxlength="40" aria-describedby="nameHint">
-      <p class="hint" id="nameHint">Others will see it, so they know who's cleaning what. It's cleared before the next cleaning day.</p>
+      <p class="hint" id="nameHint">Others will see it, so they know who's cleaning what. It's cleared at the end of each week.</p>
     </div>
     <h2 class="ask" id="pickTitle" tabindex="-1">What will you clean?</h2>
     <p class="sub">Pick one or two to start. Areas with <span class="star" role="img" aria-label="a star">★</span> are most important.</p>
@@ -101,19 +101,19 @@
     </form>
     <div id="organizerTools" class="stage" hidden>
       <section class="panel">
-        <h3>Cleaning day</h3>
-        <p><span id="organizerDay"></span> Starting a new one clears names and checkmarks for everyone.</p>
-        <button class="btn" id="resetOpen" type="button">Start a new cleaning day</button>
+        <h3>This week's list</h3>
+        <p><span id="organizerDay"></span> A fresh list starts by itself each week, and the dates are saved. You only need this to clear a list partway through.</p>
+        <button class="btn ghost" id="resetOpen" type="button">Start this list over</button>
       </section>
       <section class="panel">
-        <h3>People today</h3>
+        <h3>People this week</h3>
         <p>Removing someone takes them off the list and undoes what they checked off.</p>
         <div class="list" id="people"></div>
         <button class="btn ghost" id="peopleRemove" type="button">Remove</button>
       </section>
       <section class="panel">
         <h3>When things were last done</h3>
-        <p>Longest ago first. Only organizers see this. An area's date is the last time everything in it was done on one cleaning day.</p>
+        <p>Longest ago first. Only organizers see this. An area's date is the last time everything in it was done in one week.</p>
         <div class="list" id="dates"></div>
       </section>
       <button class="linkbtn" id="organizerOut" type="button">Sign out of organizer tools</button>
@@ -124,9 +124,9 @@
 
 <dialog id="resetDialog" aria-labelledby="resetTitle">
   <form id="resetForm">
-    <h2 id="resetTitle">Start a new cleaning day?</h2>
+    <h2 id="resetTitle">Start this list over?</h2>
     <p id="resetSummary"></p>
-    <label class="kids" for="keepDates"><input type="checkbox" id="keepDates" checked> Save today's dates</label>
+    <label class="kids" for="keepDates"><input type="checkbox" id="keepDates" checked> Save the dates things were done</label>
     <p class="hint">Untick this if someone checked things off that weren't really done.</p>
     <div class="row">
       <button class="btn" id="resetGo" type="submit">Clear and start fresh</button>
